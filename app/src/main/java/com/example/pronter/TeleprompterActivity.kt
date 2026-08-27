@@ -3,6 +3,7 @@ package com.example.pronter
 import android.annotation.SuppressLint
 import android.graphics.Paint
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.GestureDetector
 import android.view.KeyEvent
@@ -32,6 +33,8 @@ class TeleprompterActivity : AppCompatActivity() {
         const val EXTRA_FONT_SIZE = "extra_font_size"
         const val EXTRA_VISIBLE_LINES = "extra_visible_lines"
         private const val MOVE_ANIM_MS = 220L
+        // Ventana para considerar dos pulsaciones del shutter como "doble".
+        private const val DOUBLE_PRESS_MS = 350L
     }
 
     private lateinit var scrollView: ScrollView
@@ -47,6 +50,9 @@ class TeleprompterActivity : AppCompatActivity() {
     private var currentLine = 0
     private var totalLines = 0
     private var lineHeightPx = 0
+
+    // Momento de la última pulsación del shutter, para detectar doble pulsación.
+    private var lastShutterEventTime = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -140,6 +146,22 @@ class TeleprompterActivity : AppCompatActivity() {
         currentLine = 0
         positionHighlight(animate = false)
         updateIndicator()
+    }
+
+    /**
+     * Gestiona una pulsación del "shutter": una pulsación avanza una línea;
+     * dos pulsaciones rápidas retroceden una línea (se deshace el avance de
+     * la primera pulsación y se baja una línea más).
+     */
+    private fun onShutterPressed() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastShutterEventTime <= DOUBLE_PRESS_MS) {
+            moveLine(-2)
+            lastShutterEventTime = 0L
+        } else {
+            moveLine(1)
+            lastShutterEventTime = now
+        }
     }
 
     /** Avanza (delta > 0) o retrocede (delta < 0) exactamente una línea. */
@@ -270,7 +292,9 @@ class TeleprompterActivity : AppCompatActivity() {
                 KeyEvent.KEYCODE_DPAD_DOWN,
                 KeyEvent.KEYCODE_PAGE_DOWN,
                 KeyEvent.KEYCODE_ENTER -> {
-                    moveLine(1)
+                    // repeatCount > 0 = tecla mantenida: avanza sin contar
+                    // como doble pulsación.
+                    if (event.repeatCount == 0) onShutterPressed() else moveLine(1)
                     return true
                 }
                 KeyEvent.KEYCODE_VOLUME_DOWN,
