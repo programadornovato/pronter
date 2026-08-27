@@ -1,0 +1,19 @@
+<resources>
+    <string name="app_name">pronter</string>
+    <string name="app_title">Prompter</string>
+    <string name="script_hint">Escribe o pega tu texto aquí…</string>
+    <string name="font_label">Fuente</string>
+    <string name="font_size_label">Tamaño de letra</string>
+    <string name="lines_visible_label">Líneas visibles</string>
+    <string name="font_size_format">%1$dsp</string>
+    <string name="lines_visible_format">%1$d líneas</string>
+    <string name="start_button">Iniciar Teleprompter ▶</string>
+    <string name="shutter_hint">Usa el shutter Bluetooth (o los botones ▲▼) para mover el texto línea por línea</string>
+    <string name="back_button">◀ Volver</string>
+    <string name="restart_button">⟲ Reiniciar</string>
+    <string name="up_button">▲ Línea anterior</string>
+    <string name="down_button">▼ Siguiente línea</string>
+    <string name="drag_handle_desc">Mostrar u ocultar los botones</string>
+    <string name="teleprompter_empty_hint">Vuelve atrás y escribe el texto del teleprompter.</string>
+    <string name="teleprompter_line_indicator">Línea %1$d / %2$d</string>
+</resources>

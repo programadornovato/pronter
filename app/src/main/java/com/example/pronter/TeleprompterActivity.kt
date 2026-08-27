@@ -1,0 +1,255 @@
+package com.example.pronter
+
+import android.annotation.SuppressLint
+import android.graphics.Paint
+import android.os.Bundle
+import android.util.TypedValue
+import android.view.GestureDetector
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+
+/**
+ * Pantalla del teleprompter: muestra el texto grande y deja que cada
+ * pulsación del "shutter" (control Bluetooth de cámara, que normalmente
+ * envía teclas de volumen/cámara/media) avance una línea a la vez.
+ * La línea actual queda marcada con una franja amarilla muy leve,
+ * como un marcador resaltador, que cubre todo el ancho de la línea.
+ */
+class TeleprompterActivity : AppCompatActivity() {
+
+    companion object {
+        const val EXTRA_TEXT = "extra_text"
+        const val EXTRA_FONT_INDEX = "extra_font_index"
+        const val EXTRA_FONT_SIZE = "extra_font_size"
+        const val EXTRA_VISIBLE_LINES = "extra_visible_lines"
+        private const val MOVE_ANIM_MS = 220L
+    }
+
+    private lateinit var scrollView: ScrollView
+    private lateinit var textView: TextView
+    private lateinit var lineIndicator: TextView
+    private lateinit var lineHighlight: View
+    private lateinit var buttonPanel: View
+
+    private var panelVisible = false
+
+    private var currentLine = 0
+    private var totalLines = 0
+    private var lineHeightPx = 0
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Evita que la pantalla se apague mientras se usa como teleprompter.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        setContentView(R.layout.activity_teleprompter)
+        hideSystemBars()
+
+        scrollView = findViewById(R.id.teleprompterScroll)
+        textView = findViewById(R.id.teleprompterText)
+        lineIndicator = findViewById(R.id.textLineIndicator)
+        lineHighlight = findViewById(R.id.lineHighlight)
+        buttonPanel = findViewById(R.id.buttonPanel)
+
+        val text = intent.getStringExtra(EXTRA_TEXT).orEmpty()
+        val fontIndex = intent.getIntExtra(EXTRA_FONT_INDEX, 0)
+        val fontSize = intent.getIntExtra(EXTRA_FONT_SIZE, 32)
+        val visibleLines = intent.getIntExtra(EXTRA_VISIBLE_LINES, 4).coerceAtLeast(1)
+
+        textView.typeface = FontCatalog.get(fontIndex)
+        textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSize.toFloat())
+        textView.text = text.ifBlank { getString(R.string.teleprompter_empty_hint) }
+
+        findViewById<Button>(R.id.buttonBack).setOnClickListener { finish() }
+        findViewById<Button>(R.id.buttonRestart).setOnClickListener { restart() }
+        findViewById<Button>(R.id.buttonUp).setOnClickListener { moveLine(-1) }
+        findViewById<Button>(R.id.buttonDown).setOnClickListener { moveLine(1) }
+        setupDragHandle()
+
+        // Espera a que el TextView tenga su Layout calculado para medir
+        // la altura real de una línea con esta fuente y tamaño.
+        textView.post { setupLineMetrics(visibleLines) }
+
+        val tapDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onSingleTapUp(e: MotionEvent): Boolean {
+                val layout = textView.layout ?: return false
+                if (totalLines == 0) return false
+                val y = (e.y + scrollView.scrollY - textView.paddingTop).toInt()
+                val tappedLine = layout.getLineForVertical(y).coerceIn(0, (totalLines - 1).coerceAtLeast(0))
+                currentLine = tappedLine
+                scrollView.smoothScrollTo(0, layout.getLineTop(currentLine))
+                positionHighlight(animate = true)
+                updateIndicator()
+                return true
+            }
+        })
+        scrollView.setOnTouchListener { _, event ->
+            tapDetector.onTouchEvent(event)
+            false
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Vuelve a ocultar la barra de navegación (atrás / inicio / apps
+        // recientes) y la barra de estado cada vez que la pantalla recupera
+        // el foco, por si el sistema las mostró temporalmente.
+        if (hasFocus) hideSystemBars()
+    }
+
+    /** Oculta los botones de navegación y la barra de estado (modo inmersivo). */
+    private fun hideSystemBars() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    }
+
+    private fun setupLineMetrics(visibleLines: Int) {
+        val layout = textView.layout ?: return
+        totalLines = layout.lineCount
+
+        val paint: Paint = textView.paint
+        val fm = paint.fontMetricsInt
+        lineHeightPx = fm.descent - fm.ascent + fm.leading
+        if (lineHeightPx <= 0) lineHeightPx = textView.lineHeight
+
+        val params = scrollView.layoutParams
+        params.height = lineHeightPx * visibleLines
+        scrollView.layoutParams = params
+
+        // La franja de marcador cubre el alto exacto de una línea de texto.
+        val highlightParams = lineHighlight.layoutParams
+        highlightParams.height = lineHeightPx
+        lineHighlight.layoutParams = highlightParams
+
+        currentLine = 0
+        positionHighlight(animate = false)
+        updateIndicator()
+    }
+
+    /** Avanza (delta > 0) o retrocede (delta < 0) exactamente una línea. */
+    private fun moveLine(delta: Int) {
+        val layout = textView.layout ?: return
+        if (totalLines == 0) totalLines = layout.lineCount
+        val maxLine = (totalLines - 1).coerceAtLeast(0)
+        currentLine = (currentLine + delta).coerceIn(0, maxLine)
+        scrollView.smoothScrollTo(0, layout.getLineTop(currentLine))
+        positionHighlight(animate = true)
+        updateIndicator()
+    }
+
+    /**
+     * Configura la "manija" (la línea corta sobre los botones): al arrastrarla
+     * hacia arriba muestra el panel de botones ▲▼ y hacia abajo lo oculta.
+     * Un toque simple alterna entre mostrar y ocultar.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupDragHandle() {
+        val handle = findViewById<View>(R.id.dragHandleArea)
+        val threshold = resources.displayMetrics.density * 16f
+        var downY = 0f
+        var handled = false
+        handle.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downY = event.rawY
+                    handled = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dy = event.rawY - downY
+                    if (!handled && dy <= -threshold) {
+                        handled = true
+                        setPanelVisible(true)
+                    } else if (!handled && dy >= threshold) {
+                        handled = true
+                        setPanelVisible(false)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!handled) {
+                        v.performClick()
+                        setPanelVisible(!panelVisible)
+                    }
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    /** Muestra u oculta el panel de botones ▲▼ con la animación del layout. */
+    private fun setPanelVisible(visible: Boolean) {
+        if (visible == panelVisible) return
+        panelVisible = visible
+        buttonPanel.visibility = if (visible) View.VISIBLE else View.GONE
+    }
+
+    private fun restart() {
+        currentLine = 0
+        scrollView.smoothScrollTo(0, 0)
+        positionHighlight(animate = true)
+        updateIndicator()
+    }
+
+    /** Mueve la franja amarilla para que quede exactamente sobre la línea actual. */
+    private fun positionHighlight(animate: Boolean) {
+        val layout = textView.layout ?: return
+        val targetY = layout.getLineTop(currentLine).toFloat()
+        if (animate) {
+            lineHighlight.animate().translationY(targetY).setDuration(MOVE_ANIM_MS).start()
+        } else {
+            lineHighlight.animate().cancel()
+            lineHighlight.translationY = targetY
+        }
+    }
+
+    private fun updateIndicator() {
+        lineIndicator.text = getString(
+            R.string.teleprompter_line_indicator,
+            currentLine + 1,
+            totalLines.coerceAtLeast(1)
+        )
+    }
+
+    /**
+     * Intercepta las teclas que emulan la mayoría de los controles
+     * "shutter" Bluetooth para cámara/selfies antes de que el sistema
+     * las use (por ejemplo, para subir el volumen).
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_VOLUME_UP,
+                KeyEvent.KEYCODE_CAMERA,
+                KeyEvent.KEYCODE_FOCUS,
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+                KeyEvent.KEYCODE_HEADSETHOOK,
+                KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_PAGE_DOWN,
+                KeyEvent.KEYCODE_ENTER -> {
+                    moveLine(1)
+                    return true
+                }
+                KeyEvent.KEYCODE_VOLUME_DOWN,
+                KeyEvent.KEYCODE_DPAD_UP,
+                KeyEvent.KEYCODE_PAGE_UP -> {
+                    moveLine(-1)
+                    return true
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
+}

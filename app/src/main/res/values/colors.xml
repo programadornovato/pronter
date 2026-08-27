@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <!-- Marcador amarillo muy leve para resaltar la línea actual del teleprompter -->
+    <color name="line_highlight">#40FFEE58</color>
+</resources>
