@@ -227,10 +227,17 @@ class TeleprompterActivity : AppCompatActivity() {
         updateIndicator()
     }
 
-    /** Mueve la franja amarilla para que quede exactamente sobre la línea actual. */
+    /** Mueve la franja amarilla para que quede centrada sobre la línea actual. */
     private fun positionHighlight(animate: Boolean) {
         val layout = textView.layout ?: return
-        val targetY = layout.getLineTop(currentLine).toFloat()
+        // Centro vertical real de los glifos de la línea (respecto a la
+        // línea base y las métricas de la fuente), teniendo en cuenta el
+        // padding superior del TextView. Así la franja queda centrada sobre
+        // el texto y no pegada al borde superior de la caja de línea.
+        val fm = textView.paint.fontMetrics
+        val baseline = textView.paddingTop + layout.getLineBaseline(currentLine)
+        val glyphCenter = baseline + (fm.ascent + fm.descent) / 2f
+        val targetY = glyphCenter - lineHeightPx / 2f
         if (animate) {
             lineHighlight.animate().translationY(targetY).setDuration(MOVE_ANIM_MS).start()
         } else {
