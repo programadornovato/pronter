@@ -4,9 +4,7 @@
     <string name="script_hint">Escribe o pega tu texto aquí…</string>
     <string name="font_label">Fuente</string>
     <string name="font_size_label">Tamaño de letra</string>
-    <string name="lines_visible_label">Líneas visibles</string>
     <string name="font_size_format">%1$dsp</string>
-    <string name="lines_visible_format">%1$d líneas</string>
     <string name="import_button">Importar archivo .txt</string>
     <string name="import_error">No se pudo leer el archivo</string>
     <string name="import_replace_title">¿Reemplazar el texto actual?</string>

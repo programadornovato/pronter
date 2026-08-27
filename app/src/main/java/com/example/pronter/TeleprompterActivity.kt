@@ -31,7 +31,6 @@ class TeleprompterActivity : AppCompatActivity() {
         const val EXTRA_TEXT = "extra_text"
         const val EXTRA_FONT_INDEX = "extra_font_index"
         const val EXTRA_FONT_SIZE = "extra_font_size"
-        const val EXTRA_VISIBLE_LINES = "extra_visible_lines"
         private const val MOVE_ANIM_MS = 220L
         // Ventana para considerar dos pulsaciones del shutter como "doble".
         private const val DOUBLE_PRESS_MS = 350L

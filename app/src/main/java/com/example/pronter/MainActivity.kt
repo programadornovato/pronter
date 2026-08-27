@@ -20,18 +20,14 @@ import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : AppCompatActivity() {
 
-    // Rangos de los controles: el tamaño de letra va de 16sp a 96sp,
-    // y las líneas visibles de 2 a 6 (el usuario pidió 3 o 4 por defecto).
+    // Rango del control de tamaño de letra: de 16sp a 96sp.
     private val minFontSize = 16
-    private val minVisibleLines = 2
 
     private lateinit var prefs: SharedPreferences
     private lateinit var editText: EditText
     private lateinit var fontSpinner: Spinner
     private lateinit var sizeSeekBar: SeekBar
     private lateinit var sizeValueText: TextView
-    private lateinit var linesSeekBar: SeekBar
-    private lateinit var linesValueText: TextView
 
     // Selector de archivos nativo, filtrado a texto plano. Al elegir un
     // archivo se vuelca su contenido en el EditField "editScript".
@@ -56,8 +52,6 @@ class MainActivity : AppCompatActivity() {
         fontSpinner = findViewById(R.id.spinnerFont)
         sizeSeekBar = findViewById(R.id.seekSize)
         sizeValueText = findViewById(R.id.textSizeValue)
-        linesSeekBar = findViewById(R.id.seekLines)
-        linesValueText = findViewById(R.id.textLinesValue)
         val startButton = findViewById<Button>(R.id.buttonStart)
         val importButton = findViewById<Button>(R.id.buttonImport)
 
@@ -74,22 +68,9 @@ class MainActivity : AppCompatActivity() {
         sizeSeekBar.progress = (savedSize - minFontSize).coerceIn(0, sizeSeekBar.max)
         sizeValueText.text = getString(R.string.font_size_format, savedSize)
 
-        linesSeekBar.max = 4 // 0..4 -> 2..6 líneas
-        val savedLines = prefs.getInt("visibleLines", 4)
-        linesSeekBar.progress = (savedLines - minVisibleLines).coerceIn(0, linesSeekBar.max)
-        linesValueText.text = getString(R.string.lines_visible_format, savedLines)
-
         sizeSeekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 sizeValueText.text = getString(R.string.font_size_format, progress + minFontSize)
-            }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
-
-        linesSeekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                linesValueText.text = getString(R.string.lines_visible_format, progress + minVisibleLines)
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
@@ -104,20 +85,17 @@ class MainActivity : AppCompatActivity() {
             val text = editText.text.toString()
             val fontIndex = fontSpinner.selectedItemPosition
             val fontSize = sizeSeekBar.progress + minFontSize
-            val visibleLines = linesSeekBar.progress + minVisibleLines
 
             prefs.edit()
                 .putString("text", text)
                 .putInt("fontIndex", fontIndex)
                 .putInt("fontSize", fontSize)
-                .putInt("visibleLines", visibleLines)
                 .apply()
 
             val intent = Intent(this, TeleprompterActivity::class.java).apply {
                 putExtra(TeleprompterActivity.EXTRA_TEXT, text)
                 putExtra(TeleprompterActivity.EXTRA_FONT_INDEX, fontIndex)
                 putExtra(TeleprompterActivity.EXTRA_FONT_SIZE, fontSize)
-                putExtra(TeleprompterActivity.EXTRA_VISIBLE_LINES, visibleLines)
             }
             startActivity(intent)
         }
