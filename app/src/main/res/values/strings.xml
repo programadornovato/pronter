@@ -7,6 +7,12 @@
     <string name="lines_visible_label">Líneas visibles</string>
     <string name="font_size_format">%1$dsp</string>
     <string name="lines_visible_format">%1$d líneas</string>
+    <string name="import_button">Importar archivo .txt</string>
+    <string name="import_error">No se pudo leer el archivo</string>
+    <string name="import_replace_title">¿Reemplazar el texto actual?</string>
+    <string name="import_replace_message">Se sustituirá el texto que ya escribiste por el contenido del archivo.</string>
+    <string name="import_replace_confirm">Reemplazar</string>
+    <string name="import_replace_cancel">Cancelar</string>
     <string name="start_button">Iniciar Teleprompter ▶</string>
     <string name="shutter_hint">Usa el shutter Bluetooth (o los botones ▲▼) para mover el texto línea por línea</string>
     <string name="back_button">◀ Volver</string>

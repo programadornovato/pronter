@@ -2,6 +2,7 @@ package com.example.pronter
 
 import android.content.Intent
 import android.content.SharedPreferences
+import android.net.Uri
 import android.os.Bundle
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -9,7 +10,10 @@ import android.widget.EditText
 import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -28,6 +32,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var sizeValueText: TextView
     private lateinit var linesSeekBar: SeekBar
     private lateinit var linesValueText: TextView
+
+    // Selector de archivos nativo, filtrado a texto plano. Al elegir un
+    // archivo se vuelca su contenido en el EditField "editScript".
+    private val importFileLauncher =
+        registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) importTextFrom(uri)
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,6 +59,7 @@ class MainActivity : AppCompatActivity() {
         linesSeekBar = findViewById(R.id.seekLines)
         linesValueText = findViewById(R.id.textLinesValue)
         val startButton = findViewById<Button>(R.id.buttonStart)
+        val importButton = findViewById<Button>(R.id.buttonImport)
 
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, FontCatalog.names)
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
@@ -83,6 +95,11 @@ class MainActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
 
+        importButton.setOnClickListener {
+            // "text/plain" limita el selector a archivos .txt.
+            importFileLauncher.launch("text/plain")
+        }
+
         startButton.setOnClickListener {
             val text = editText.text.toString()
             val fontIndex = fontSpinner.selectedItemPosition
@@ -103,6 +120,39 @@ class MainActivity : AppCompatActivity() {
                 putExtra(TeleprompterActivity.EXTRA_VISIBLE_LINES, visibleLines)
             }
             startActivity(intent)
+        }
+    }
+
+    /**
+     * Lee el contenido completo del archivo elegido (UTF-8) y lo carga en
+     * "editScript". Si el archivo no se puede leer, avisa con un Toast.
+     * Si ya hay texto escrito, pide confirmación antes de sobrescribir.
+     */
+    private fun importTextFrom(uri: Uri) {
+        val content = try {
+            contentResolver.openInputStream(uri)?.use { input ->
+                input.reader(Charsets.UTF_8).readText()
+            }
+        } catch (e: Exception) {
+            null
+        }
+
+        if (content == null) {
+            Toast.makeText(this, R.string.import_error, Toast.LENGTH_LONG).show()
+            return
+        }
+
+        if (editText.text.isNullOrBlank()) {
+            editText.setText(content)
+        } else {
+            AlertDialog.Builder(this)
+                .setTitle(R.string.import_replace_title)
+                .setMessage(R.string.import_replace_message)
+                .setPositiveButton(R.string.import_replace_confirm) { _, _ ->
+                    editText.setText(content)
+                }
+                .setNegativeButton(R.string.import_replace_cancel, null)
+                .show()
         }
     }
 }
