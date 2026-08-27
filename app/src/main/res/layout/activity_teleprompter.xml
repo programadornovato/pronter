@@ -10,11 +10,13 @@
     tools:context=".TeleprompterActivity">
 
     <LinearLayout
+        android:id="@+id/topPanel"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="8dp">
+        android:padding="8dp"
+        android:visibility="gone">
 
         <Button
             android:id="@+id/buttonBack"
@@ -44,16 +46,30 @@
     </LinearLayout>
 
     <FrameLayout
+        android:id="@+id/topDragHandleArea"
+        android:layout_width="match_parent"
+        android:layout_height="30dp"
+        android:background="?android:attr/selectableItemBackground"
+        android:clickable="true"
+        android:contentDescription="@string/drag_handle_desc"
+        android:focusable="true">
+
+        <View
+            android:layout_width="44dp"
+            android:layout_height="5dp"
+            android:layout_gravity="center"
+            android:background="@drawable/drag_handle" />
+    </FrameLayout>
+
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:gravity="center">
+        android:layout_weight="1">
 
         <ScrollView
             android:id="@+id/teleprompterScroll"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
+            android:layout_height="match_parent"
             android:overScrollMode="never"
             android:scrollbars="none">
 
@@ -72,9 +88,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:lineSpacingExtra="4dp"
-                    android:paddingStart="24dp"
                     android:paddingTop="8dp"
-                    android:paddingEnd="24dp"
                     android:paddingBottom="8dp"
                     android:textColor="#FFFFFF"
                     tools:text="Texto del teleprompter" />

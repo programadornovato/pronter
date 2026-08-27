@@ -39,8 +39,10 @@ class TeleprompterActivity : AppCompatActivity() {
     private lateinit var lineIndicator: TextView
     private lateinit var lineHighlight: View
     private lateinit var buttonPanel: View
+    private lateinit var topPanel: View
 
     private var panelVisible = false
+    private var topPanelVisible = false
 
     private var currentLine = 0
     private var totalLines = 0
@@ -58,11 +60,11 @@ class TeleprompterActivity : AppCompatActivity() {
         lineIndicator = findViewById(R.id.textLineIndicator)
         lineHighlight = findViewById(R.id.lineHighlight)
         buttonPanel = findViewById(R.id.buttonPanel)
+        topPanel = findViewById(R.id.topPanel)
 
         val text = intent.getStringExtra(EXTRA_TEXT).orEmpty()
         val fontIndex = intent.getIntExtra(EXTRA_FONT_INDEX, 0)
         val fontSize = intent.getIntExtra(EXTRA_FONT_SIZE, 32)
-        val visibleLines = intent.getIntExtra(EXTRA_VISIBLE_LINES, 4).coerceAtLeast(1)
 
         textView.typeface = FontCatalog.get(fontIndex)
         textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSize.toFloat())
@@ -72,11 +74,18 @@ class TeleprompterActivity : AppCompatActivity() {
         findViewById<Button>(R.id.buttonRestart).setOnClickListener { restart() }
         findViewById<Button>(R.id.buttonUp).setOnClickListener { moveLine(-1) }
         findViewById<Button>(R.id.buttonDown).setOnClickListener { moveLine(1) }
-        setupDragHandle()
+        // Manija inferior: arrastrar hacia arriba muestra el panel ▲▼.
+        setupDragHandle(R.id.dragHandleArea, showOnDragDown = false) { visible ->
+            setPanelVisible(visible)
+        }
+        // Manija superior: arrastrar hacia abajo muestra volver / x/x / reiniciar.
+        setupDragHandle(R.id.topDragHandleArea, showOnDragDown = true) { visible ->
+            setTopPanelVisible(visible)
+        }
 
         // Espera a que el TextView tenga su Layout calculado para medir
         // la altura real de una línea con esta fuente y tamaño.
-        textView.post { setupLineMetrics(visibleLines) }
+        textView.post { setupLineMetrics() }
 
         val tapDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onSingleTapUp(e: MotionEvent): Boolean {
@@ -114,7 +123,7 @@ class TeleprompterActivity : AppCompatActivity() {
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     }
 
-    private fun setupLineMetrics(visibleLines: Int) {
+    private fun setupLineMetrics() {
         val layout = textView.layout ?: return
         totalLines = layout.lineCount
 
@@ -122,10 +131,6 @@ class TeleprompterActivity : AppCompatActivity() {
         val fm = paint.fontMetricsInt
         lineHeightPx = fm.descent - fm.ascent + fm.leading
         if (lineHeightPx <= 0) lineHeightPx = textView.lineHeight
-
-        val params = scrollView.layoutParams
-        params.height = lineHeightPx * visibleLines
-        scrollView.layoutParams = params
 
         // La franja de marcador cubre el alto exacto de una línea de texto.
         val highlightParams = lineHighlight.layoutParams
@@ -149,16 +154,23 @@ class TeleprompterActivity : AppCompatActivity() {
     }
 
     /**
-     * Configura la "manija" (la línea corta sobre los botones): al arrastrarla
-     * hacia arriba muestra el panel de botones ▲▼ y hacia abajo lo oculta.
-     * Un toque simple alterna entre mostrar y ocultar.
+     * Configura una "manija" (la línea corta junto a un panel oculto).
+     * [showOnDragDown] indica hacia dónde hay que arrastrar para mostrar el
+     * panel: la manija inferior se abre arrastrando hacia arriba y la superior
+     * arrastrando hacia abajo. Un toque simple alterna mostrar / ocultar.
+     * [onToggle] recibe el nuevo estado (true = visible).
      */
     @SuppressLint("ClickableViewAccessibility")
-    private fun setupDragHandle() {
-        val handle = findViewById<View>(R.id.dragHandleArea)
+    private fun setupDragHandle(
+        handleId: Int,
+        showOnDragDown: Boolean,
+        onToggle: (Boolean) -> Unit
+    ) {
+        val handle = findViewById<View>(handleId)
         val threshold = resources.displayMetrics.density * 16f
         var downY = 0f
         var handled = false
+        var visible = false
         handle.setOnTouchListener { v, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -168,19 +180,24 @@ class TeleprompterActivity : AppCompatActivity() {
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dy = event.rawY - downY
-                    if (!handled && dy <= -threshold) {
+                    val showDir = if (showOnDragDown) dy >= threshold else dy <= -threshold
+                    val hideDir = if (showOnDragDown) dy <= -threshold else dy >= threshold
+                    if (!handled && showDir) {
                         handled = true
-                        setPanelVisible(true)
-                    } else if (!handled && dy >= threshold) {
+                        visible = true
+                        onToggle(true)
+                    } else if (!handled && hideDir) {
                         handled = true
-                        setPanelVisible(false)
+                        visible = false
+                        onToggle(false)
                     }
                     true
                 }
                 MotionEvent.ACTION_UP -> {
                     if (!handled) {
                         v.performClick()
-                        setPanelVisible(!panelVisible)
+                        visible = !visible
+                        onToggle(visible)
                     }
                     true
                 }
@@ -194,6 +211,13 @@ class TeleprompterActivity : AppCompatActivity() {
         if (visible == panelVisible) return
         panelVisible = visible
         buttonPanel.visibility = if (visible) View.VISIBLE else View.GONE
+    }
+
+    /** Muestra u oculta el panel superior (volver / x/x / reiniciar). */
+    private fun setTopPanelVisible(visible: Boolean) {
+        if (visible == topPanelVisible) return
+        topPanelVisible = visible
+        topPanel.visibility = if (visible) View.VISIBLE else View.GONE
     }
 
     private fun restart() {
