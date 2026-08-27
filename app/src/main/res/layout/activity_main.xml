@@ -117,17 +117,19 @@
         </LinearLayout>
 
         <Button
-            android:id="@+id/buttonImport"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginBottom="12dp"
-            android:text="@string/import_button" />
-
-        <Button
             android:id="@+id/buttonStart"
             android:layout_width="match_parent"
             android:layout_height="56dp"
-            android:text="@string/start_button" />
+            android:layout_marginBottom="12dp"
+            android:backgroundTint="#2E7D32"
+            android:text="@string/start_button"
+            android:textColor="#FFFFFF" />
+
+        <Button
+            android:id="@+id/buttonImport"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:text="@string/import_button" />
 
         <TextView
             android:layout_width="match_parent"
