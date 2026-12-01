@@ -14,7 +14,7 @@
     <string name="start_button">Iniciar Teleprompter ▶</string>
     <string name="shutter_hint">Usa el shutter Bluetooth (o los botones ▲▼) para mover el texto línea por línea</string>
     <string name="back_button">◀ Volver</string>
-    <string name="restart_button">⟲ Reiniciar</string>
+    <string name="rotate_button">⟳ Girar</string>
     <string name="up_button">▲ Línea anterior</string>
     <string name="down_button">▼ Siguiente línea</string>
     <string name="drag_handle_desc">Mostrar u ocultar los botones</string>

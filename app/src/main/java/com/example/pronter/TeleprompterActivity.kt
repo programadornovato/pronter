@@ -1,6 +1,8 @@
 package com.example.pronter
 
 import android.annotation.SuppressLint
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.graphics.Paint
 import android.os.Bundle
 import android.os.SystemClock
@@ -76,14 +78,14 @@ class TeleprompterActivity : AppCompatActivity() {
         textView.text = text.ifBlank { getString(R.string.teleprompter_empty_hint) }
 
         findViewById<Button>(R.id.buttonBack).setOnClickListener { finish() }
-        findViewById<Button>(R.id.buttonRestart).setOnClickListener { restart() }
+        findViewById<Button>(R.id.buttonRotate).setOnClickListener { toggleOrientation() }
         findViewById<Button>(R.id.buttonUp).setOnClickListener { moveLine(-1) }
         findViewById<Button>(R.id.buttonDown).setOnClickListener { moveLine(1) }
         // Manija inferior: arrastrar hacia arriba muestra el panel ▲▼.
         setupDragHandle(R.id.dragHandleArea, showOnDragDown = false) { visible ->
             setPanelVisible(visible)
         }
-        // Manija superior: arrastrar hacia abajo muestra volver / x/x / reiniciar.
+        // Manija superior: arrastrar hacia abajo muestra volver / x/x / girar.
         setupDragHandle(R.id.topDragHandleArea, showOnDragDown = true) { visible ->
             setTopPanelVisible(visible)
         }
@@ -234,18 +236,44 @@ class TeleprompterActivity : AppCompatActivity() {
         buttonPanel.visibility = if (visible) View.VISIBLE else View.GONE
     }
 
-    /** Muestra u oculta el panel superior (volver / x/x / reiniciar). */
+    /** Muestra u oculta el panel superior (volver / x/x / girar). */
     private fun setTopPanelVisible(visible: Boolean) {
         if (visible == topPanelVisible) return
         topPanelVisible = visible
         topPanel.visibility = if (visible) View.VISIBLE else View.GONE
     }
 
-    private fun restart() {
-        currentLine = 0
-        scrollView.smoothScrollTo(0, 0)
-        positionHighlight(animate = true)
-        updateIndicator()
+    /** Alterna entre vertical y horizontal. */
+    private fun toggleOrientation() {
+        val isLandscape =
+            resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        requestedOrientation = if (isLandscape) {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        }
+    }
+
+    /**
+     * La actividad no se recrea al girar (configChanges en el manifest), pero
+     * el ancho cambia y el texto se reparte en otras líneas. Se recalcula la
+     * línea actual a partir del carácter donde empezaba, para no perder el sitio.
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        val offset = textView.layout
+            ?.takeIf { currentLine < it.lineCount }
+            ?.getLineStart(currentLine) ?: 0
+        super.onConfigurationChanged(newConfig)
+        hideSystemBars()
+        textView.post {
+            val layout = textView.layout ?: return@post
+            totalLines = layout.lineCount
+            currentLine = layout.getLineForOffset(offset)
+                .coerceIn(0, (totalLines - 1).coerceAtLeast(0))
+            scrollView.scrollTo(0, layout.getLineTop(currentLine))
+            positionHighlight(animate = false)
+            updateIndicator()
+        }
     }
 
     /** Mueve la franja amarilla para que quede centrada sobre la línea actual. */
